@@ -16,9 +16,15 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
+      # The public frontend does not use the legacy AI classroom gitlink.
+      # Checkout the exact event commit without recursive submodule cleanup.
+      - name: Checkout public repository (no submodules)
+        working-directory: .
+        run: |
+          git init
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "${GITHUB_SHA}"
+          git -c submodule.recurse=false checkout --detach FETCH_HEAD
       - uses: actions/setup-node@v7
         with:
           node-version: 24

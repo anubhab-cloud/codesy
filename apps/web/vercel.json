@@ -1,11 +1,22 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "routes": [
-    { "handle": "filesystem" },
+  "rewrites": [
     {
-      "src": "/(campus|district|dashboard|analytics|reports|ai-classroom|classroom|reverse-classroom|arena|labs|profile|guide)(/.*)?",
-      "dest": "/index.html"
+      "source": "/api/v1/:path*",
+      "destination": "https://54.252.42.150/api/v1/:path*"
+    },
+    {
+      "source": "/api/learning/:path*",
+      "destination": "https://54.252.42.150/api/learning/:path*"
+    },
+    {
+      "source": "/api/classroom/:path*",
+      "destination": "https://54.252.42.150/api/classroom/:path*"
+    },
+    {
+      "source": "/:section(campus|district|dashboard|analytics|reports|ai-classroom|classroom|reverse-classroom|arena|labs|profile|guide)/:path*",
+      "destination": "/index.html"
     }
   ]
 }

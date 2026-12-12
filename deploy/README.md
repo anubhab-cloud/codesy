@@ -9,3 +9,9 @@ The screenshot matches the dashboard in `anubhab-cloud/codesy`. The public host 
 5. Run `python3 deploy/smoke.py https://54.252.42.150` from a network that can reach the host. It checks real JSON routes, not only health. Then verify login/registration with a test account, dashboard refresh, all navigation, mobile layout, and browser Network/Console. The smoke script is read-only and assumes guest endpoints are enabled; use the appropriate authorized test session if production requires authentication.
 
 The frontend patch labels API failures by route, keeps successful dashboard data when other requests fail, provides an outage fallback, stops the false live-sync indicator, and removes synthetic activity counts. It does not claim that a server-side routing fault has been repaired. CI and live deployment validation remain pending.
+
+## Vercel frontend
+
+Use project root `apps/web`, Vite framework, build command `npm run build` and output directory `dist`. The checked-in Vercel rewrites forward all three API prefixes to the previously supplied EC2 HTTPS origin `https://54.252.42.150` while preserving paths and keeping the browser on the Vercel origin. Set or remove any conflicting `VITE_API_BASE_URL` value so the browser uses `/api/v1`. Verify the EC2 origin and TLS before sending real user data; change the rewrite destination if the server address changes. Run the read-only smoke script against the Vercel preview and check the browser, then promote only after verification.
+
+GitHub Actions checkout failed on the existing `AI classroom` gitlink because no URL is recorded in .gitmodules. Web-only CI now fetches the exact event commit without recursive submodule cleanup. The gitlink itself is preserved; its real repository URL or vendored source still needs to be recovered for a reproducible classroom backend deployment.
