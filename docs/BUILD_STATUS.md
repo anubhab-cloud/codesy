@@ -184,3 +184,8 @@ Stages 6–8 remain as defined in the [roadmap](ROADMAP.md). District IDs and ro
 - Reviewed repository and checkout inventories and confirmed the absence of runtime files. Validated the CSV schema, unique IDs, source fields and empty file-specific metadata, and ran `git diff --check`.
 - At the Stage 0 gate, the repository had no application build, runtime screenshots or measurements. Geometry, bridge slope, camera framing and style matching were left for blockout or asset inspection.
 - The team approved the Neo-Japanese Knowledge Campus, a provisional 120 × 120 unit footprint, greybox-first development, custom district landmarks with selective CC0 reuse, a shared humanoid rig for player and NPCs, and desktop and mobile compatibility. Exact model choices, final scale and camera depend on the later checks.
+
+
+## Production dashboard incident — 2026-12-12
+- Scoped recovery patch for the dashboard matching the reported screenshot: independent request outcomes, route-specific errors, truthful connection state, outage navigation, recorded activity only, and reference production proxy/smoke checks.
+- No EC2 changes or deployment verification were possible from this editing environment. Source checks and CI are pending; do not mark production recovery complete until public endpoint and browser checks pass. See [recovery guide](../deploy/README.md).

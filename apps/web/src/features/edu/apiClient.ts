@@ -1,7 +1,8 @@
 const TOKEN_KEY = 'codyssey.auth.token.v1'
 
-export const API_BASE =
-  (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || '/api/v1'
+export const API_BASE = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL?.trim() || '/api/v1'
+).replace(/\/+$/, '')
 
 export class ApiError extends Error {
   status: number
@@ -46,10 +47,15 @@ export async function apiRequest<T>(
     headers['Content-Type'] = 'application/json'
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  })
+  const url = `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`
+  const label = `${options.method || 'GET'} ${url.split('?')[0]}`
+  let res: Response
+  try {
+    res = await fetch(url, { ...options, headers })
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error
+    throw new ApiError(0, `${label}: unable to reach the API`)
+  }
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`
@@ -59,9 +65,13 @@ export async function apiRequest<T>(
     } catch {
       /* ignore non-JSON error bodies */
     }
-    throw new ApiError(res.status, message)
+    throw new ApiError(res.status, `${label}: HTTP ${res.status} — ${typeof message === 'string' ? message : 'Request failed'}`)
   }
 
   if (res.status === 204) return undefined as T
-  return (await res.json()) as T
+  try {
+    return (await res.json()) as T
+  } catch {
+    throw new ApiError(res.status, `${label}: expected JSON; check the production API proxy`)
+  }
 }

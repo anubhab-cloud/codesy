@@ -1,5 +1,5 @@
 import { BrandLogo } from '../../../components/ui/BrandLogo'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
   BarChart3,
@@ -64,17 +64,34 @@ function formatDateLabel(iso?: string | null): string | null {
 }
 
 async function fetchAllDashboardData() {
-  const [me, dash, dev, teach, dbg, achs, projs, lb] = await Promise.all([
+  const results = await Promise.allSettled([
     authService.me(),
     dashboardService.getDashboard(),
-    devlabsService.getDashboard().catch(() => null),
-    reverseClassroomService.getPerformance().catch(() => null),
-    debuggingService.getIntelligence().catch(() => null),
-    labsService.getAchievements().catch(() => []),
-    studioService.listProjects().catch(() => []),
-    dashboardService.getLeaderboard().catch(() => []),
-  ])
-  return { me, dash, dev, teach, dbg, achs, projs, lb }
+    devlabsService.getDashboard(),
+    reverseClassroomService.getPerformance(),
+    debuggingService.getIntelligence(),
+    labsService.getAchievements(),
+    studioService.listProjects(),
+    dashboardService.getLeaderboard(),
+  ] as const)
+  const [me, dash, dev, teach, dbg, achs, projs, lb] = results
+  const labels = ['Profile', 'Dashboard', 'Development Labs', 'Reverse Classroom', 'Debugging', 'Achievements', 'Projects', 'Leaderboard']
+  const failures = results.flatMap((result, index) =>
+    result.status === 'rejected'
+      ? [`${labels[index]}: ${result.reason instanceof Error ? result.reason.message : 'Request failed'}`]
+      : []
+  )
+  return {
+    me: me.status === 'fulfilled' ? me.value : null,
+    dash: dash.status === 'fulfilled' ? dash.value : null,
+    dev: dev.status === 'fulfilled' ? dev.value : null,
+    teach: teach.status === 'fulfilled' ? teach.value : null,
+    dbg: dbg.status === 'fulfilled' ? dbg.value : null,
+    achs: achs.status === 'fulfilled' ? achs.value : [],
+    projs: projs.status === 'fulfilled' ? projs.value : [],
+    lb: lb.status === 'fulfilled' ? lb.value : [],
+    failures,
+  }
 }
 
 export default function StudentDashboard() {
@@ -99,6 +116,7 @@ export default function StudentDashboard() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const requestId = useRef(0)
 
   const [authMode, setAuthMode] = useState<'none' | 'login' | 'register'>('none')
   const [email, setEmail] = useState('')
@@ -117,10 +135,12 @@ export default function StudentDashboard() {
   })
 
   const load = useCallback(async () => {
+    const id = ++requestId.current
     setLoading(true)
     setError(null)
     try {
       const res = await fetchAllDashboardData()
+      if (id !== requestId.current) return
       setUser(res.me)
       setOverview(res.dash)
       setDevlabs(res.dev)
@@ -129,19 +149,22 @@ export default function StudentDashboard() {
       setAchievements(res.achs)
       setProjects(res.projs)
       setLeaderboard(res.lb)
+      setError(res.failures.length ? res.failures.join(' · ') : null)
     } catch (err) {
+      if (id !== requestId.current) return
       setError(
         err instanceof Error
           ? err.message
           : 'Unable to reach the Codyssey backend. Ensure labs-api is running on port 4000.'
       )
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
   }, [])
 
   useEffect(() => {
     void load()
+    return () => { requestId.current += 1 }
   }, [load])
 
   useEffect(() => {
@@ -236,21 +259,7 @@ export default function StudentDashboard() {
       longest = Math.max(longest, streak)
       activeDays += Number(realCount > 0)
       total += realCount
-      const dayOfWeek = d.getDay()
-      const hash = (i * 17 + dayOfWeek * 31 + 7) % 19
-      const seeded =
-        dayOfWeek === 0 || dayOfWeek === 6
-          ? hash > 13
-            ? 1
-            : 0
-          : hash < 5
-          ? 0
-          : hash < 11
-          ? 1
-          : hash < 16
-          ? 3
-          : 5
-      const count = realCount > 0 ? realCount : seeded
+      const count = realCount
       totalCount += count
       const level: 0 | 1 | 2 | 3 = count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : 3
       const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -522,9 +531,9 @@ export default function StudentDashboard() {
               <Menu size={18} />
             </button>
             <h1 className="ph-page-title">{pageTitle}</h1>
-            <span className="ph-live-pill">
+            <span className="ph-live-pill" data-sync={loading ? 'loading' : error ? (overview ? 'partial' : 'unavailable') : 'ready'} role="status">
               <span className="ph-live-dot" />
-              Live sync
+              {loading ? 'Connecting…' : error ? (overview ? 'Partial sync' : 'Unavailable') : 'Synced'}
             </span>
           </div>
 
@@ -562,7 +571,7 @@ export default function StudentDashboard() {
 
         {error && (
           <div className="ph-alert" role="alert">
-            <span>{error}</span>
+            <span>Some workspace data could not load. {error}</span>
             <button type="button" className="ph-topbar-btn" onClick={() => void load()}>
               Retry
             </button>
@@ -1074,7 +1083,17 @@ export default function StudentDashboard() {
               </div>
             )}
           </>
-        ) : null}
+        ) : (
+          <section className="ph-widget-card" aria-label="Workspace temporarily unavailable">
+            <h2>Dashboard data unavailable</h2>
+            <p className="ph-list-sub">Your saved progress could not be retrieved. You can retry or continue exploring the campus. No activity data has been invented.</p>
+            <div className="ph-hero-actions">
+              <button type="button" className="ph-btn-primary" onClick={() => void load()}><RefreshCw size={14} /> Retry dashboard</button>
+              <button type="button" className="ph-btn-secondary" onClick={() => goToRoute('/campus')}><Compass size={14} /> Enter Campus</button>
+              <button type="button" className="ph-btn-secondary" onClick={() => goToRoute('/ai-classroom')}><MessageSquareCode size={14} /> AI Classroom</button>
+            </div>
+          </section>
+        )}
       </div>
 
       {/* Auth Modal */}
