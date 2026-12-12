@@ -1381,3 +1381,8 @@
     background: #f3f4f6 !important;
   }
 }
+
+/* Connection status reflects the outcome of the latest data load. */
+.ph-live-pill[data-sync="loading"], .ph-live-pill[data-sync="partial"] { color: #a35c00; }
+.ph-live-pill[data-sync="unavailable"] { color: #b42318; }
+.ph-live-pill[data-sync] .ph-live-dot { background: currentColor; }

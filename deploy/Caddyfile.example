@@ -1,0 +1,33 @@
+# Reference config only: adapt to the existing EC2 virtual host and TLS setup.
+# Set CODYSSEY_SITE to the existing HTTPS hostname/IP and CODYSSEY_WEB_ROOT
+# to the absolute path of the built apps/web/dist directory.
+# Keep API ports bound to loopback; the isolated runner is not public.
+{$CODYSSEY_SITE} {
+    encode zstd gzip
+
+    @labs path /api/v1 /api/v1/*
+    handle @labs {
+        reverse_proxy 127.0.0.1:4000
+    }
+
+    @learning path /api/learning /api/learning/*
+    handle @learning {
+        reverse_proxy 127.0.0.1:8006
+    }
+
+    @classroom path /api/classroom /api/classroom/*
+    handle @classroom {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    @unknownApi path /api /api/*
+    handle @unknownApi {
+        respond "Unknown API route" 404
+    }
+
+    handle {
+        root * {$CODYSSEY_WEB_ROOT}
+        try_files {path} /index.html
+        file_server
+    }
+}
